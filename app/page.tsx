@@ -1,178 +1,153 @@
-"use client";
-import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 
-type Msg = { role: "user" | "assistant"; content: string };
-type Chat = { id: string; title: string; messages: Msg[] };
+const NAV = [["Features", "#features"], ["How it works", "#how"], ["Roadmap", "#roadmap"], ["FAQ", "#faq"]];
 
-const load = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
-const save = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} };
+const HIGHLIGHTS = [["2 modes", "Gist and Work"], ["Pidgin", "and English"], ["Your notes", "you control what it remembers"]];
 
-const STARTERS = ["Help me plan my week", "I just want to gist", "Let's work on a project", "Help me sort something out"];
+const FEATURES = [
+  ["💬", "Gist mode", "Relaxed talk for when you just want to say what's on your mind."],
+  ["🛠️", "Work mode", "Practical help with clear next steps for your projects."],
+  ["🧠", "Memory you control", "Tell Baeboo what to remember. Edit or delete it anytime."],
+  ["🇳🇬", "Sounds like home", "Speak Pidgin and Baeboo replies in Pidgin."],
+  ["🤝", "Honest friend", "Warm, but it will tell you when a plan has a problem."],
+  ["🗂️", "Chat history", "Pick up any conversation from the sidebar."],
+];
+
+const STEPS = [
+  ["1", "Say how far", "Open the chat and type whatever is on your mind."],
+  ["2", "Pick your mode", "Gist to relax, Work to get things done."],
+  ["3", "Teach it about you", "Add notes so you don't have to repeat yourself."],
+];
+
+const ROADMAP = [
+  ["Now", "Chat, Gist and Work modes, memory"],
+  ["Next", "File uploads and data analysis"],
+  ["Later", "Images, graphics and voice"],
+  ["Future", "Video, web search and agent tasks"],
+];
+
+const FAQ = [
+  ["Is Baeboo a real person?", "No. Baeboo is an AI. It's good company, but it doesn't replace the people in your life."],
+  ["Where are my chats kept?", "History and notes are saved in your browser. Recent messages and your notes are sent to the AI provider to create each reply."],
+  ["Can it make images or videos?", "Not yet. They're on the roadmap."],
+  ["Can it be wrong?", "Yes. Check anything important, especially health, money and legal matters."],
+];
+
+const btn = "inline-block rounded-full bg-[#FF6B6B] px-6 py-3 font-semibold text-[#3B1651] hover:brightness-105";
+const card = "rounded-3xl border border-white/10 bg-white/5 p-6";
+const accent = "text-[#FF6B6B]";
+const h2 = "text-3xl font-bold tracking-tight md:text-4xl";
+
+function Bubble({ me, children }: { me?: boolean; children: React.ReactNode }) {
+  return (
+    <p className={`w-fit max-w-[85%] rounded-2xl px-4 py-2 text-sm ${me ? "ml-auto bg-[#FF6B6B] text-[#3B1651]" : "bg-[#FFF8F3] text-[#1F1A24]"}`}>
+      {children}
+    </p>
+  );
+}
 
 export default function Home() {
-  const [chats, setChats] = useState<Chat[]>([]);
-  const [activeId, setActiveId] = useState("");
-  const [input, setInput] = useState("");
-  const [mode, setMode] = useState<"gist" | "work">("gist");
-  const [memory, setMemory] = useState("");
-  const [passcode, setPasscode] = useState("");
-  const [sidebar, setSidebar] = useState(false);
-  const [settings, setSettings] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [ready, setReady] = useState(false);
-  const end = useRef<HTMLDivElement>(null);
-  const messages = chats.find((c) => c.id === activeId)?.messages ?? [];
-
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(load("baeboo-chats") || "[]");
-      if (Array.isArray(saved)) setChats(saved);
-    } catch {}
-    setMemory(load("baeboo-memory") || "");
-    setPasscode(load("baeboo-passcode") || "");
-    setReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (!ready) return;
-    save("baeboo-chats", JSON.stringify(chats.slice(0, 30)));
-    save("baeboo-memory", memory);
-    save("baeboo-passcode", passcode);
-  }, [ready, chats, memory, passcode]);
-
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [chats, activeId]);
-
-  const open = (id: string) => { setActiveId(id); setSidebar(false); setError(""); };
-
-  async function send(text: string) {
-    text = text.trim();
-    if (!text || busy || !ready) return;
-    const id = activeId || Date.now().toString(36);
-    const title = chats.find((c) => c.id === id)?.title ?? text.slice(0, 40);
-    const history: Msg[] = [...messages, { role: "user", content: text }];
-    const update = (m: Msg[]) =>
-      setChats((all) =>
-        all.some((c) => c.id === id)
-          ? all.map((c) => (c.id === id ? { ...c, messages: m } : c))
-          : [{ id, title, messages: m }, ...all]);
-    update(history);
-    setActiveId(id);
-    setInput("");
-    setError("");
-    setBusy(true);
-    let reply = "";
-    try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-passcode": passcode },
-        body: JSON.stringify({ messages: history, mode, memory }),
-      });
-      if (!res.ok || !res.body) throw new Error(await res.text());
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        reply += decoder.decode(value, { stream: true });
-        update([...history, { role: "assistant", content: reply }]);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network wahala. Try again.");
-      if (!reply) { update(history.slice(0, -1)); setInput(text); }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const item = "w-full truncate rounded-lg px-3 py-2 text-left text-sm hover:bg-zinc-200 dark:hover:bg-zinc-800";
-
   return (
-    <div className="flex h-dvh">
-      {sidebar && <button aria-label="Close menu" onClick={() => setSidebar(false)} className="fixed inset-0 z-10 bg-black/40 md:hidden" />}
-      <aside className={`${sidebar ? "flex" : "hidden"} fixed inset-y-0 left-0 z-20 w-64 flex-col gap-1 bg-[#f9f9f9] p-3 md:static md:flex dark:bg-[#171717]`}>
-        <p className="px-3 py-2 text-lg font-semibold">Baeboo</p>
-        <button onClick={() => open("")} className={item}>✎ New chat</button>
-        <p className="px-3 pt-4 pb-1 text-xs text-zinc-500">Chats</p>
-        <nav className="flex-1 overflow-y-auto">
-          {chats.map((c) => (
-            <button key={c.id} onClick={() => open(c.id)} className={`${item} ${c.id === activeId ? "bg-zinc-200 dark:bg-zinc-800" : ""}`}>
-              {c.title}
-            </button>
-          ))}
+    <div className="min-h-dvh scroll-smooth bg-[#160A20] text-[#FFF8F3]">
+      <header className="sticky top-3 z-10 mx-auto max-w-5xl px-3">
+        <nav className="flex items-center justify-between rounded-full border border-white/10 bg-[#3B1651]/90 py-2 pr-2 pl-5 backdrop-blur">
+          <span className="text-lg font-bold">Bae<span className={accent}>boo</span></span>
+          <div className="hidden gap-6 text-sm md:flex">
+            {NAV.map(([label, href]) => <a key={href} href={href} className="hover:text-[#FFD3B6]">{label}</a>)}
+          </div>
+          <Link href="/chat" className={`${btn} !px-4 !py-2 text-sm`}>Start chatting</Link>
         </nav>
-        <button onClick={() => { setSettings(true); setSidebar(false); }} className={item}>⚙ Memory and settings</button>
-      </aside>
+      </header>
 
-      <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-2 p-3">
-          <button onClick={() => setSidebar(true)} aria-label="Open menu" className="rounded-lg px-2 text-xl md:hidden">☰</button>
-          <select value={mode} onChange={(e) => setMode(e.target.value as "gist" | "work")} aria-label="Mode"
-            className="rounded-lg bg-transparent px-2 py-1 text-lg font-medium dark:bg-[#212121]">
-            <option value="gist">Baeboo Gist</option>
-            <option value="work">Baeboo Work</option>
-          </select>
-        </header>
+      <main className="mx-auto max-w-5xl space-y-24 px-5 py-16">
+        <section className="grid items-center gap-10 md:grid-cols-2">
+          <div className="space-y-6">
+            <p className="w-fit rounded-full border border-[#FF6B6B]/40 px-3 py-1 text-xs text-[#FFD3B6]">Bae to Boos and Boo to Baes</p>
+            <h1 className="text-5xl leading-tight font-bold tracking-tight md:text-6xl">
+              Nobody to gist with <span className={accent}>at midnight?</span>
+            </h1>
+            <p className="text-lg text-white/70">Baeboo is your AI companion and project partner. Talk things through, plan your week and sort out what's pending.</p>
+            <div className="flex flex-wrap gap-3">
+              <Link href="/chat" className={btn}>Start chatting</Link>
+              <a href="#how" className="rounded-full border border-white/20 px-6 py-3">See how it works</a>
+            </div>
+          </div>
+          <div className="mx-auto w-full max-w-xs rounded-[2.5rem] border-8 border-[#3B1651] bg-[#24102F] p-4 shadow-2xl shadow-[#FF6B6B]/20 md:rotate-3">
+            <p className="pb-4 text-center text-sm font-semibold">Baeboo <span className="text-white/50">· AI</span></p>
+            <div className="space-y-3 pb-16">
+              <Bubble me>You dey awake?</Bubble>
+              <Bubble>I dey. Wetin happen?</Bubble>
+              <Bubble me>Too much for my head tonight.</Bubble>
+              <Bubble>Okay, take am one by one. Which one heavy pass?</Bubble>
+            </div>
+          </div>
+        </section>
 
-        <div className="flex-1 overflow-y-auto" aria-live="polite">
-          {!messages.length ? (
-            <div className="flex min-h-full flex-col items-center justify-center gap-6 px-4">
-              <h1 className="text-center text-2xl font-semibold">How far? What's on your mind?</h1>
-              <div className="flex max-w-xl flex-wrap justify-center gap-2">
-                {STARTERS.map((s) => (
-                  <button key={s} onClick={() => send(s)} className="rounded-full border border-zinc-200 px-4 py-2 text-sm text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{s}</button>
-                ))}
+        <section className="grid gap-4 border-y border-white/10 py-6 text-center sm:grid-cols-3">
+          {HIGHLIGHTS.map(([big, small]) => (
+            <div key={big}><p className="text-2xl font-bold">{big}</p><p className="text-sm text-white/60">{small}</p></div>
+          ))}
+        </section>
+
+        <section id="features" className="scroll-mt-24 space-y-8">
+          <h2 className={`${h2} text-center`}>One Baeboo, <span className={accent}>many ways to help.</span></h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map(([icon, title, text]) => (
+              <div key={title} className={card}>
+                <p className="text-2xl" aria-hidden>{icon}</p>
+                <h3 className="pt-4 pb-1 font-semibold">{title}</h3>
+                <p className="text-sm text-white/60">{text}</p>
               </div>
-            </div>
-          ) : (
-            <div className="mx-auto max-w-3xl space-y-6 px-4 py-4">
-              {messages.map((m, i) => (
-                <div key={i} className={`whitespace-pre-wrap break-words leading-7 ${m.role === "user" ? "ml-auto w-fit max-w-[80%] rounded-3xl bg-[#f4f4f4] px-5 py-2.5 dark:bg-[#303030]" : ""}`}>
-                  {m.content}
-                </div>
-              ))}
-              {busy && messages.at(-1)?.role === "user" && <p className="animate-pulse text-zinc-500">●</p>}
-              <div ref={end} />
-            </div>
-          )}
-        </div>
+            ))}
+          </div>
+        </section>
 
-        <div className="mx-auto w-full max-w-3xl px-3 pb-2">
-          {error && <p role="alert" className="pb-1 text-sm text-red-600">{error}</p>}
-          <form onSubmit={(e) => { e.preventDefault(); send(input); }}
-            className="flex items-end gap-2 rounded-[28px] border border-zinc-200 p-2 shadow-sm dark:border-transparent dark:bg-[#303030]">
-            <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={1} maxLength={4000}
-              aria-label="Message" placeholder="Ask Baeboo"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); }
-              }}
-              className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 outline-none" />
-            <button disabled={busy || !input.trim()} aria-label="Send"
-              className="size-10 shrink-0 rounded-full bg-black text-lg text-white disabled:opacity-30 dark:bg-white dark:text-black">↑</button>
-          </form>
-          <p className="pt-2 text-center text-xs text-zinc-500">Baeboo is an AI and can make mistakes.</p>
-        </div>
+        <section id="how" className="grid scroll-mt-24 gap-8 md:grid-cols-2">
+          <div className="space-y-4">
+            <h2 className={h2}>From "how far" to <span className={accent}>sorted.</span></h2>
+            <p className="text-white/70">Start with a simple hello. No setup, no long form.</p>
+          </div>
+          <ol className="space-y-3">
+            {STEPS.map(([n, title, text]) => (
+              <li key={n} className={`${card} flex gap-4`}>
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#FFD3B6] font-bold text-[#3B1651]">{n}</span>
+                <div><h3 className="font-semibold">{title}</h3><p className="text-sm text-white/60">{text}</p></div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section id="roadmap" className="scroll-mt-24 space-y-8 rounded-3xl bg-[#FFF8F3] p-8 text-[#1F1A24]">
+          <h2 className={`${h2} text-[#3B1651]`}>Baeboo is still growing.</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {ROADMAP.map(([when, what]) => (
+              <div key={when} className="rounded-2xl bg-[#FFD3B6]/50 p-4">
+                <p className="font-bold text-[#3B1651]">{when}</p><p className="text-sm">{what}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section id="faq" className="mx-auto max-w-2xl scroll-mt-24 space-y-3">
+          <h2 className={`${h2} pb-4 text-center`}>Questions</h2>
+          {FAQ.map(([q, a]) => (
+            <details key={q} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <summary className="cursor-pointer font-medium">{q}</summary>
+              <p className="pt-2 text-sm text-white/70">{a}</p>
+            </details>
+          ))}
+        </section>
+
+        <section className="space-y-5 rounded-3xl bg-linear-to-br from-[#3B1651] to-[#6B2A6E] p-10 text-center">
+          <h2 className={h2}>Your Boo dey wait.</h2>
+          <p className="text-white/70">Come gist, or bring that project you keep postponing.</p>
+          <Link href="/chat" className={btn}>Start chatting</Link>
+        </section>
       </main>
 
-      {settings && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4">
-          <section role="dialog" aria-label="Memory and settings" className="w-full max-w-md space-y-3 rounded-2xl bg-white p-4 dark:bg-[#2f2f2f]">
-            <div className="flex justify-between">
-              <h2 className="font-semibold">Memory and settings</h2>
-              <button onClick={() => setSettings(false)} aria-label="Close">✕</button>
-            </div>
-            <textarea value={memory} onChange={(e) => setMemory(e.target.value)} maxLength={2000} rows={5}
-              aria-label="What Baeboo should remember" placeholder="What should Baeboo remember about you?"
-              className="w-full rounded-lg border border-zinc-300 bg-transparent p-2 text-sm dark:border-zinc-600" />
-            <input value={passcode} onChange={(e) => setPasscode(e.target.value)} type="password"
-              aria-label="Passcode" placeholder="Passcode" className="w-full rounded-lg border border-zinc-300 bg-transparent p-2 text-sm dark:border-zinc-600" />
-            <button disabled={busy} className="text-sm text-red-600"
-              onClick={() => { if (confirm("Delete all chats and memory?")) { setChats([]); setActiveId(""); setMemory(""); setSettings(false); } }}>
-              Delete all chats and memory
-            </button>
-          </section>
-        </div>
-      )}
+      <footer className="border-t border-white/10 py-8 text-center text-sm text-white/50">
+        © 2026 Baeboo · Built in Nigeria · Baeboo is an AI and can make mistakes.
+      </footer>
     </div>
   );
 }
