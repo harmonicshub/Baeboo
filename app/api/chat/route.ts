@@ -36,7 +36,7 @@ export async function POST(req: Request) {
     const stream = await new Anthropic().messages.create({
       model: "claude-haiku-5-5",
       max_tokens: 1024,
-      system: systemPrompt(mode, memory),
+      system: systemPrompt(mode, memory, body.prefs && typeof body.prefs === "object" ? body.prefs : {}),
       messages,
       stream: true,
     });

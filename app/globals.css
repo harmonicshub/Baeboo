@@ -1,1 +1,5 @@
 @import "tailwindcss";
+
+/* The chat theme setting controls dark mode */
+@custom-variant dark (&:where(.dark, .dark *));
+:root.dark { color-scheme: dark; }

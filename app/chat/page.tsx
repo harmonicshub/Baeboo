@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Session, User } from "@supabase/supabase-js";
 import { preview, supabase } from "@/lib/supabase";
+import { DEFAULT_PREFS, type Prefs } from "@/lib/prefs";
+import Settings from "./Settings";
 
 type Msg = { role: "user" | "assistant"; content: string };
 type Chat = { id: string; title: string; messages: Msg[] };
@@ -52,7 +54,7 @@ function Chats({ user }: { user: User }) {
   const [mode, setMode] = useState<"gist" | "work">("gist");
   const [memory, setMemory] = useState("");
   const [name, setName] = useState<string>(user.user_metadata.full_name || user.email?.split("@")[0] || "You");
-  const [nameStatus, setNameStatus] = useState("");
+  const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [sidebar, setSidebar] = useState(false); // phone drawer
   const [collapsed, setCollapsed] = useState(false); // desktop rail
   const [menu, setMenu] = useState(false);
@@ -63,7 +65,10 @@ function Chats({ user }: { user: User }) {
   const end = useRef<HTMLDivElement>(null);
   const messages = chats.find((c) => c.id === activeId)?.messages ?? [];
 
+  const prefsKey = `baeboo-prefs:${user.id}`;
+
   useEffect(() => {
+    try { setPrefs({ ...DEFAULT_PREFS, ...JSON.parse(load(prefsKey) || "{}") }); } catch {}
     try {
       const saved = JSON.parse(load(chatsKey) || "[]");
       if (Array.isArray(saved)) setChats(saved);
@@ -72,15 +77,25 @@ function Chats({ user }: { user: User }) {
     setCollapsed(load("baeboo-collapsed") === "1");
     if (load("baeboo-mode") === "work") setMode("work");
     setReady(true);
-  }, [chatsKey, memoryKey]);
+  }, [chatsKey, memoryKey, prefsKey]);
 
   useEffect(() => {
     if (!ready) return;
     save(chatsKey, JSON.stringify(chats.slice(0, 30)));
     save(memoryKey, memory);
+    save(prefsKey, JSON.stringify(prefs));
     save("baeboo-collapsed", collapsed ? "1" : "0");
     save("baeboo-mode", mode);
-  }, [ready, chats, memory, collapsed, mode, chatsKey, memoryKey]);
+  }, [ready, chats, memory, prefs, collapsed, mode, chatsKey, memoryKey, prefsKey]);
+
+  // Apply the chosen theme while on the chat screen
+  useEffect(() => {
+    const device = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => document.documentElement.classList.toggle("dark", prefs.theme === "dark" || (prefs.theme === "system" && device.matches));
+    apply();
+    device.addEventListener("change", apply);
+    return () => { device.removeEventListener("change", apply); document.documentElement.classList.remove("dark"); };
+  }, [prefs.theme]);
 
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [chats, activeId]);
 
@@ -109,7 +124,7 @@ function Chats({ user }: { user: User }) {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ messages: history, mode, memory }),
+        body: JSON.stringify({ messages: history, mode, memory, prefs: { nickname: prefs.nickname, about: prefs.about, language: prefs.language, length: prefs.length, tone: prefs.tone } }),
       });
       if (!res.ok || !res.body) throw new Error(await res.text());
       const reader = res.body.getReader();
@@ -128,15 +143,29 @@ function Chats({ user }: { user: User }) {
     }
   }
 
-  async function saveName() {
-    if (!supabase) { setNameStatus("Not available in preview"); return; }
-    const { error } = await supabase.auth.updateUser({ data: { full_name: name.trim() } });
-    setNameStatus(error ? error.message : "Saved");
+  const setPref = <K extends keyof Prefs>(key: K, value: Prefs[K]) => setPrefs((all) => ({ ...all, [key]: value }));
+
+  function exportData() {
+    const { avatar: _avatar, ...preferences } = prefs;
+    const blob = new Blob([JSON.stringify({ name, email: user.email, preferences, memory, chats }, null, 2)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "baeboo-data.json";
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  function signOut(everywhere = false) {
+    if (supabase) supabase.auth.signOut({ scope: everywhere ? "global" : "local" });
+    else router.push("/");
   }
 
   const item = "w-full truncate rounded-lg px-3 py-2 text-left text-sm hover:bg-zinc-200 dark:hover:bg-zinc-800";
   const icon = "flex size-9 shrink-0 items-center justify-center rounded-lg hover:bg-zinc-200 dark:hover:bg-zinc-800";
-  const avatar = (
+  const photo = prefs.avatar || (user.user_metadata.avatar_url as string | undefined);
+  const avatar = photo ? (
+    <img src={photo} alt="" referrerPolicy="no-referrer" className="size-8 shrink-0 rounded-full object-cover" />
+  ) : (
     <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#3B1651] text-sm font-semibold text-white">
       {(name.trim()[0] || "B").toUpperCase()}
     </span>
@@ -180,8 +209,8 @@ function Chats({ user }: { user: User }) {
           {menu && (
             <div className="absolute bottom-full left-0 mb-2 w-60 rounded-xl border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-[#2f2f2f]">
               <p className="truncate px-3 py-2 text-xs text-zinc-500">{user.email}</p>
-              <button className={item} onClick={() => { setSettings(true); setMenu(false); setSidebar(false); setNameStatus(""); }}>Profile and settings</button>
-              <button className={item} onClick={() => { if (supabase) supabase.auth.signOut({ scope: "local" }); else router.push("/"); }}>Log out</button>
+              <button className={item} onClick={() => { setSettings(true); setMenu(false); setSidebar(false); }}>Profile and settings</button>
+              <button className={item} onClick={() => signOut()}>Log out</button>
             </div>
           )}
           <button onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label="Account menu"
@@ -210,7 +239,7 @@ function Chats({ user }: { user: User }) {
           ) : (
             <div className="mx-auto max-w-3xl space-y-6 px-4 py-4">
               {messages.map((m, i) => (
-                <div key={i} className={`whitespace-pre-wrap break-words leading-7 ${m.role === "user" ? "ml-auto w-fit max-w-[80%] rounded-3xl bg-[#f4f4f4] px-5 py-2.5 dark:bg-[#303030]" : ""}`}>
+                <div key={i} className={`whitespace-pre-wrap break-words leading-7 ${prefs.textSize === "small" ? "text-sm" : prefs.textSize === "large" ? "text-lg" : ""} ${m.role === "user" ? "ml-auto w-fit max-w-[80%] rounded-3xl bg-[#f4f4f4] px-5 py-2.5 dark:bg-[#303030]" : ""}`}>
                   {m.content}
                 </div>
               ))}
@@ -227,7 +256,7 @@ function Chats({ user }: { user: User }) {
             <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={1} maxLength={4000}
               aria-label="Message" placeholder="Ask Baeboo"
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); }
+                if (e.key === "Enter" && prefs.enterSends && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); }
               }}
               className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 outline-none" />
             <button disabled={busy || !input.trim()} aria-label="Send"
@@ -238,29 +267,11 @@ function Chats({ user }: { user: User }) {
       </main>
 
       {settings && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4">
-          <section role="dialog" aria-label="Profile and settings" className="w-full max-w-md space-y-3 rounded-2xl bg-white p-4 dark:bg-[#2f2f2f]">
-            <div className="flex justify-between">
-              <h2 className="font-semibold">Profile and settings</h2>
-              <button onClick={() => setSettings(false)} aria-label="Close">✕</button>
-            </div>
-            <label className="block text-sm">Name
-              <span className="mt-1 flex gap-2">
-                <input value={name} onChange={(e) => { setName(e.target.value); setNameStatus(""); }} maxLength={60}
-                  className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-transparent p-2 dark:border-zinc-600" />
-                <button type="button" onClick={saveName} className="rounded-lg bg-[#FF6B6B] px-4 text-[#3B1651]">Save</button>
-              </span>
-            </label>
-            <p className="text-xs text-zinc-500">{nameStatus || user.email}</p>
-            <textarea value={memory} onChange={(e) => setMemory(e.target.value)} maxLength={2000} rows={5}
-              aria-label="What Baeboo should remember" placeholder="What should Baeboo remember about you?"
-              className="w-full rounded-lg border border-zinc-300 bg-transparent p-2 text-sm dark:border-zinc-600" />
-            <button disabled={busy} className="text-sm text-red-600"
-              onClick={() => { if (confirm("Delete all chats and memory?")) { setChats([]); setActiveId(""); setMemory(""); setSettings(false); } }}>
-              Delete all chats and memory
-            </button>
-          </section>
-        </div>
+        <Settings user={user} name={name} onName={setName} prefs={prefs} setPref={setPref} mode={mode} setMode={setMode}
+          memory={memory} setMemory={setMemory} chatCount={chats.length} busy={busy} onClose={() => setSettings(false)}
+          onExport={exportData} onSignOut={signOut}
+          onDeleteChats={() => { setChats([]); setActiveId(""); }}
+          onReset={() => { setChats([]); setActiveId(""); setMemory(""); setPrefs(DEFAULT_PREFS); setSettings(false); }} />
       )}
     </div>
   );
