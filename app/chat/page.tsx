@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Session, User } from "@supabase/supabase-js";
-import { supabase } from "@/lib/supabase";
+import { preview, supabase } from "@/lib/supabase";
 
 type Msg = { role: "user" | "assistant"; content: string };
 type Chat = { id: string; title: string; messages: Msg[] };
@@ -26,7 +26,7 @@ export default function ChatPage() {
   const [session, setSession] = useState<Session | null>(null);
 
   useEffect(() => {
-    if (!supabase) { router.replace("/login"); return; }
+    if (!supabase) { if (!preview) router.replace("/login"); return; }
     const { data } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s);
       if (!s) router.replace("/login");
@@ -34,11 +34,16 @@ export default function ChatPage() {
     return () => data.subscription.unsubscribe();
   }, [router]);
 
+  if (preview) {
+    const guest = { id: "preview", email: "Preview mode", user_metadata: { full_name: "Preview" } } as unknown as User;
+    return <Chats user={guest} />;
+  }
   if (!session) return <p className="p-6 text-center text-zinc-500">Loading…</p>;
   return <Chats key={session.user.id} user={session.user} />;
 }
 
 function Chats({ user }: { user: User }) {
+  const router = useRouter();
   const chatsKey = `baeboo-chats:${user.id}`;
   const memoryKey = `baeboo-memory:${user.id}`;
   const [chats, setChats] = useState<Chat[]>([]);
@@ -84,6 +89,7 @@ function Chats({ user }: { user: User }) {
   async function send(text: string) {
     text = text.trim();
     if (!text || busy || !ready) return;
+    if (!supabase) { setError("Preview only: set up Supabase to chat with Baeboo."); return; }
     const id = activeId || Date.now().toString(36);
     const title = chats.find((c) => c.id === id)?.title ?? text.slice(0, 40);
     const history: Msg[] = [...messages, { role: "user", content: text }];
@@ -123,7 +129,8 @@ function Chats({ user }: { user: User }) {
   }
 
   async function saveName() {
-    const { error } = await supabase!.auth.updateUser({ data: { full_name: name.trim() } });
+    if (!supabase) { setNameStatus("Not available in preview"); return; }
+    const { error } = await supabase.auth.updateUser({ data: { full_name: name.trim() } });
     setNameStatus(error ? error.message : "Saved");
   }
 
@@ -174,7 +181,7 @@ function Chats({ user }: { user: User }) {
             <div className="absolute bottom-full left-0 mb-2 w-60 rounded-xl border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-[#2f2f2f]">
               <p className="truncate px-3 py-2 text-xs text-zinc-500">{user.email}</p>
               <button className={item} onClick={() => { setSettings(true); setMenu(false); setSidebar(false); setNameStatus(""); }}>Profile and settings</button>
-              <button className={item} onClick={() => supabase!.auth.signOut({ scope: "local" })}>Log out</button>
+              <button className={item} onClick={() => { if (supabase) supabase.auth.signOut({ scope: "local" }); else router.push("/"); }}>Log out</button>
             </div>
           )}
           <button onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label="Account menu"

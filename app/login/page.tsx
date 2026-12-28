@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { FcGoogle } from "react-icons/fc";
-import { supabase } from "@/lib/supabase";
+import { preview, supabase } from "@/lib/supabase";
 
 type View = "login" | "signup" | "forgot" | "reset";
 const TITLE = { login: "Welcome back", signup: "Create your account", forgot: "Reset your password", reset: "Choose a new password" };
@@ -83,6 +83,7 @@ export default function Login() {
             <p className="text-center text-xs text-white/50">or use your email</p>
           </>
         )}
+        {preview && <Link href="/chat" className="block text-center text-sm font-semibold text-[#FF6B6B] underline">Preview the chat screen</Link>}
         <form onSubmit={submit} className="space-y-3">
           {view === "signup" && <input className={field} value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} autoComplete="name" aria-label="Name" placeholder="Name" />}
           {view !== "reset" && <input className={field} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" aria-label="Email" placeholder="Email" />}
