@@ -1,0 +1,17 @@
+{
+  "name": "baeboo-desktop",
+  "productName": "Baeboo",
+  "version": "0.1.0",
+  "description": "Baeboo desktop app",
+  "author": "Baeboo",
+  "private": true,
+  "main": "main.js",
+  "scripts": { "start": "electron .", "dist": "electron-builder --win portable --publish never" },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "^26.0.0" },
+  "build": {
+    "appId": "app.vercel.baeboo",
+    "files": ["main.js"],
+    "win": { "icon": "build/icon.png" },
+    "portable": { "artifactName": "Baeboo.exe" }
+  }
+}
