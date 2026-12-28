@@ -151,6 +151,8 @@ export default function Settings(p: Props) {
                   options={[["system", "Match my device"], ["light", "Light"], ["dark", "Dark"]]} />
                 <Select label="Chat text size" value={p.prefs.textSize} onChange={(v) => p.setPref("textSize", v)}
                   options={[["small", "Small"], ["normal", "Normal"], ["large", "Large"]]} />
+                <Select label="Weather greetings" value={p.prefs.city} onChange={(v) => p.setPref("city", v)}
+                  options={[["off", "Off"], ["lagos", "Lagos"], ["aba", "Aba"], ["abuja", "Abuja"], ["portharcourt", "Port Harcourt"]]} />
                 <label className="flex items-center justify-between gap-3 text-sm">Press Enter to send
                   <input type="checkbox" checked={p.prefs.enterSends} onChange={(e) => p.setPref("enterSends", e.target.checked)} className="size-5 accent-[#FF6B6B]" />
                 </label>

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import type { Session, User } from "@supabase/supabase-js";
 import { preview, supabase } from "@/lib/supabase";
 import { DEFAULT_PREFS, type Prefs } from "@/lib/prefs";
+import { CITIES, greeting, type Weather } from "@/lib/greeting";
 import Settings from "./Settings";
 
 type Msg = { role: "user" | "assistant"; content: string };
@@ -13,6 +14,12 @@ const load = (k: string) => { try { return localStorage.getItem(k); } catch { re
 const save = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} };
 
 const STARTERS = ["Help me plan my week", "I just want to gist", "Let's work on a project", "Help me sort something out"];
+
+// First sentence of the first line, used to name a chat
+const titleFrom = (text: string) => {
+  const line = text.trim().split("\n")[0];
+  return line.match(/^.*?[.?!](?=\s|$)/)?.[0] ?? line;
+};
 
 function PanelIcon() {
   return (
@@ -63,6 +70,8 @@ function Chats({ user }: { user: User }) {
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const end = useRef<HTMLDivElement>(null);
+  const [weather, setWeather] = useState<Weather | null>(null);
+  const [hello, setHello] = useState({ text: "", fromWeather: false });
   const messages = chats.find((c) => c.id === activeId)?.messages ?? [];
 
   const prefsKey = `baeboo-prefs:${user.id}`;
@@ -99,6 +108,25 @@ function Chats({ user }: { user: User }) {
 
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [chats, activeId]);
 
+  // Current weather for the chosen city. No location tracking: the city is picked in settings.
+  useEffect(() => {
+    setWeather(null);
+    const city = ready ? CITIES[prefs.city] : null;
+    if (!city) return;
+    const stop = new AbortController();
+    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&current=temperature_2m,weather_code`, { signal: stop.signal })
+      .then((r) => r.json())
+      .then((d) => d.current && setWeather({ temp: d.current.temperature_2m, code: d.current.weather_code }))
+      .catch(() => {});
+    return () => stop.abort();
+  }, [ready, prefs.city]);
+
+  // A fresh greeting for each new chat
+  const callMe = prefs.nickname.trim() || name.trim().split(" ")[0] || "my friend";
+  useEffect(() => {
+    if (ready && !activeId) setHello(greeting(callMe, new Date(), weather));
+  }, [ready, activeId, callMe, weather]);
+
   const open = (id: string) => { setActiveId(id); setSidebar(false); setError(""); };
 
   async function send(text: string) {
@@ -106,7 +134,7 @@ function Chats({ user }: { user: User }) {
     if (!text || busy || !ready) return;
     if (!supabase) { setError("Preview only: set up Supabase to chat with Baeboo."); return; }
     const id = activeId || Date.now().toString(36);
-    const title = chats.find((c) => c.id === id)?.title ?? text.slice(0, 40);
+    const title = chats.find((c) => c.id === id)?.title ?? titleFrom(text).slice(0, 80);
     const history: Msg[] = [...messages, { role: "user", content: text }];
     const update = (m: Msg[]) =>
       setChats((all) =>
@@ -223,13 +251,17 @@ function Chats({ user }: { user: User }) {
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-2 p-3">
           <button onClick={() => setSidebar(true)} aria-label="Open sidebar" className="rounded-lg p-1 md:hidden"><PanelIcon /></button>
-          <p className="text-lg font-medium capitalize">Baeboo {mode}</p>
+          <p className="min-w-0 truncate text-lg font-medium">{messages[0] ? titleFrom(messages[0].content) : "Baeboo"}</p>
         </header>
 
         <div className="flex-1 overflow-y-auto" aria-live="polite">
           {!messages.length ? (
             <div className="flex min-h-full flex-col items-center justify-center gap-6 px-4">
-              <h1 className="text-center text-2xl font-semibold">How far? What's on your mind?</h1>
+              <div className="space-y-2 text-center">
+                <h1 className="text-2xl font-semibold">{hello.text}</h1>
+                <p className="text-zinc-500">What's on your mind?</p>
+                {hello.fromWeather && <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="text-xs text-zinc-400 underline">Weather data by Open-Meteo.com</a>}
+              </div>
               <div className="flex max-w-xl flex-wrap justify-center gap-2">
                 {STARTERS.map((s) => (
                   <button key={s} onClick={() => send(s)} className="rounded-full border border-zinc-200 px-4 py-2 text-sm text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{s}</button>

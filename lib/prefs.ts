@@ -1,3 +1,5 @@
+import type { City } from "./greeting";
+
 export type Prefs = {
   nickname: string;
   about: string;
@@ -7,10 +9,11 @@ export type Prefs = {
   theme: "system" | "light" | "dark";
   textSize: "small" | "normal" | "large";
   enterSends: boolean;
+  city: City; // for weather greetings
   avatar: string; // small image kept in this browser
 };
 
 export const DEFAULT_PREFS: Prefs = {
   nickname: "", about: "", language: "auto", length: "balanced", tone: "balanced",
-  theme: "system", textSize: "normal", enterSends: true, avatar: "",
+  theme: "system", textSize: "normal", enterSends: true, avatar: "", city: "lagos",
 };
