@@ -45,7 +45,7 @@ export function festival(now: Date) {
 // Festivals always win. Otherwise one of the others is picked, so it changes from chat to chat.
 export function greeting(name: string, now: Date, weather: Weather | null, random = Math.random) {
   const special = festival(now);
-  if (special) return { text: `${special}, ${name}`, fromWeather: false };
+  if (special) return `${special}, ${name}`;
 
   const hour = now.getHours();
   const time = hour < 5 ? "You dey up late" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -59,5 +59,5 @@ export function greeting(name: string, now: Date, weather: Weather | null, rando
   const pool = [time, time, "How far", season, sky, sky].filter((x): x is string => !!x);
   const pick = pool[Math.floor(random() * pool.length)];
   const question = pick.startsWith("How") || pick.startsWith("You dey");
-  return { text: `${pick}, ${name}${question ? "?" : ""}`, fromWeather: pick === sky };
+  return `${pick}, ${name}${question ? "?" : ""}`;
 }

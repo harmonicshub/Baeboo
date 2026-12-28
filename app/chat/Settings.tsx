@@ -153,6 +153,7 @@ export default function Settings(p: Props) {
                   options={[["small", "Small"], ["normal", "Normal"], ["large", "Large"]]} />
                 <Select label="Weather greetings" value={p.prefs.city} onChange={(v) => p.setPref("city", v)}
                   options={[["off", "Off"], ["lagos", "Lagos"], ["aba", "Aba"], ["abuja", "Abuja"], ["portharcourt", "Port Harcourt"]]} />
+                <p className="text-xs text-zinc-500"><a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline">Weather data by Open-Meteo.com</a></p>
                 <label className="flex items-center justify-between gap-3 text-sm">Press Enter to send
                   <input type="checkbox" checked={p.prefs.enterSends} onChange={(e) => p.setPref("enterSends", e.target.checked)} className="size-5 accent-[#FF6B6B]" />
                 </label>

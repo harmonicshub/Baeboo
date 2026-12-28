@@ -75,7 +75,7 @@ function Chats({ user }: { user: User }) {
   const [ready, setReady] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const [weather, setWeather] = useState<Weather | null>(null);
-  const [hello, setHello] = useState({ text: "", fromWeather: false });
+  const [hello, setHello] = useState("");
   const messages = chats.find((c) => c.id === activeId)?.messages ?? [];
 
   const prefsKey = `baeboo-prefs:${user.id}`;
@@ -262,9 +262,8 @@ function Chats({ user }: { user: User }) {
           {!messages.length ? (
             <div className="flex min-h-full flex-col items-center justify-center gap-6 px-4">
               <div className="space-y-2 text-center">
-                <h1 className="text-2xl font-semibold">{hello.text}</h1>
+                <h1 className="text-2xl font-semibold">{hello}</h1>
                 <p className="text-zinc-500">What's on your mind?</p>
-                {hello.fromWeather && <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="text-xs text-zinc-400 underline">Weather data by Open-Meteo.com</a>}
               </div>
               <div className="flex max-w-xl flex-wrap justify-center gap-2">
                 {STARTERS.map((s) => (
