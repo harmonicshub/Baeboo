@@ -47,7 +47,11 @@ export default function ChatPage() {
     const guest = { id: "preview", email: "Preview mode", user_metadata: { full_name: "Preview" } } as unknown as User;
     return <Chats user={guest} />;
   }
-  if (!session) return <p className="p-6 text-center text-zinc-500">Loading…</p>;
+  if (!session) return (
+    <p role="status" aria-label="Loading" className="flex h-dvh items-center justify-center bg-[#160A20] text-3xl font-bold text-[#FFF8F3]">
+      Bae<span className="text-[#FF6B6B]">boo</span>
+    </p>
+  );
   return <Chats key={session.user.id} user={session.user} />;
 }
 

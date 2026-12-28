@@ -69,8 +69,17 @@ export default function Login() {
   const field = "w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 outline-none focus:border-[#FF6B6B]";
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-[#160A20] px-5 py-10 text-[#FFF8F3]">
-      <div className="w-full max-w-sm space-y-4">
+    <main className="relative isolate flex min-h-dvh items-center justify-center overflow-hidden bg-[#160A20] px-5 py-10 text-[#FFF8F3]">
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+        <span className="blob -top-24 -left-20 size-80 bg-[#FF6B6B]" />
+        <span className="blob top-1/3 -right-28 size-96 bg-[#6B2A6E] [animation-delay:-6s]" />
+        <span className="blob -bottom-28 left-1/4 size-80 bg-[#FFD3B6] opacity-30 [animation-delay:-12s]" />
+        <span className="blob bottom-1/4 -left-24 size-72 bg-[#3B1651] [animation-delay:-3s]" />
+      </div>
+      <div aria-hidden className="intro pointer-events-none absolute inset-0 flex items-center justify-center">
+        <p className="intro-logo text-5xl font-bold">Bae<span className="text-[#FF6B6B]">boo</span></p>
+      </div>
+      <div className="card-in w-full max-w-sm space-y-4 rounded-3xl border border-white/10 bg-[#160A20]/60 p-6 shadow-2xl backdrop-blur-xl">
         <Link href="/" className="block text-center text-2xl font-bold">Bae<span className="text-[#FF6B6B]">boo</span></Link>
         <h1 className="text-center text-xl font-semibold">{TITLE[view]}</h1>
         {!supabase && <p role="alert" className="text-sm text-[#FFD3B6]">Login isn't set up yet. Add the Supabase settings to .env.local and restart.</p>}
