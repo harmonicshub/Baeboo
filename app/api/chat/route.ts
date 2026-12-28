@@ -1,14 +1,19 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { systemPrompt, type Mode } from "@/lib/persona";
+import { supabase } from "@/lib/supabase";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
 export async function POST(req: Request) {
-  const passcode = process.env.APP_PASSCODE;
-  if (!passcode && process.env.NODE_ENV === "production")
-    return new Response("Set APP_PASSCODE before going live.", { status: 500 });
-  if (passcode && req.headers.get("x-passcode") !== passcode)
-    return new Response("Wrong passcode.", { status: 401 });
+  if (!supabase) return new Response("Add the Supabase settings to .env.local, then restart.", { status: 500 });
+  const token = req.headers.get("authorization")?.replace("Bearer ", "");
+  const user = token ? (await supabase.auth.getUser(token)).data.user : null;
+  if (!user) return new Response("Please log in again.", { status: 401 });
+  const allowed = (process.env.ALLOWED_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  if (!allowed.length && process.env.NODE_ENV === "production")
+    return new Response("Set ALLOWED_EMAILS before going live.", { status: 500 });
+  if (allowed.length && (!user.email_confirmed_at || !allowed.includes((user.email ?? "").toLowerCase())))
+    return new Response("Your account doesn't have chat access yet.", { status: 403 });
   if (!process.env.ANTHROPIC_API_KEY)
     return new Response("Add ANTHROPIC_API_KEY to .env.local, then restart.", { status: 500 });
 

@@ -55,7 +55,10 @@ export default function Home() {
           <div className="hidden gap-6 text-sm md:flex">
             {NAV.map(([label, href]) => <a key={href} href={href} className="hover:text-[#FFD3B6]">{label}</a>)}
           </div>
-          <Link href="/chat" className={`${btn} !px-4 !py-2 text-sm`}>Start chatting</Link>
+          <div className="flex items-center gap-3">
+            <Link href="/login" className="text-sm hover:text-[#FFD3B6]">Log in</Link>
+            <Link href="/login?mode=signup" className={`${btn} !px-4 !py-2 text-sm`}>Sign up</Link>
+          </div>
         </nav>
       </header>
 
