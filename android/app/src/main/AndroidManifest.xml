@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application android:label="Baeboo" android:icon="@mipmap/ic_launcher" android:allowBackup="false">
+        <!-- Proves the app and the site belong together, which hides the address bar -->
+        <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
         <!-- Opens the live site with the phone's browser engine (Trusted Web Activity) -->
         <activity android:name="com.google.androidbrowserhelper.trusted.LauncherActivity" android:exported="true">
             <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://baeboo.vercel.app/chat" />
